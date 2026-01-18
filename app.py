@@ -236,7 +236,7 @@ def delete_photo_route(public_id):
     with open(PHOTOS_PATH, "w") as f:
         json.dump(updated, f, indent=2)
 
-    # delete from cloudinary too (best effort)
+    # delete from cloudinary too 
     try:
         delete_image(public_id)
     except Exception as e:

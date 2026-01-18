@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>FastFit IoT</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- bulma css -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css">
+
+  <!-- page styles -->
+  <style>
+    .tab-panel { margin-top: 16px; }
+    .is-hidden { display: none; }
+    .preview { width: 100%; max-width: 340px; border-radius: 12px; margin-top: 8px; }
+    .camera-view { width: 100%; max-width: 800px; border-radius: 14px; }
+  </style>
+</head>
+
+<body>
+<section class="section">
+  <div class="container" style="max-width: 900px;">
+
+    <h1 class="title is-2">FastFit IoT</h1>
+    <p class="subtitle is-6 has-text-grey">
+      simple fasting and exercise tracker with sense hat feedback
+    </p>
+
+    <!-- navigation tabs -->
+    <div class="tabs is-boxed">
+      <ul>
+        <li class="is-active" data-tab="status"><a>Status</a></li>
+        <li data-tab="actions"><a>Actions</a></li>
+        <li data-tab="camera"><a>Camera</a></li>
+        <li data-tab="photos"><a>Photos</a></li>
+        <li data-tab="history"><a>History</a></li>
+      </ul>
+    </div>
+
+    <!-- status tab -->
+    <div id="status" class="box tab-panel">
+      <p><strong>Status:</strong> {{ state.label }}</p>
+      <p><strong>Fast hours:</strong> {{ state.fast_hours }}</p>
+      <p>
+        <strong>Exercise:</strong>
+        {{ "DONE" if state.exercise_done else "NO EXERCISE" }}
+      </p>
+
+      {% if state.last_image %}
+        <p class="mt-3"><strong>Most recent photo:</strong></p>
+        <img src="{{ state.last_image }}" class="preview" alt="latest photo">
+      {% else %}
+        <p class="has-text-grey mt-3">no photo captured yet.</p>
+      {% endif %}
+    </div>
+
+    <!-- actions tab -->
+    <div id="actions" class="box tab-panel is-hidden">
+      <form method="POST" action="/quick" class="buttons">
+        <button class="button is-light" name="action" value="FAST16">FAST 16h</button>
+        <button class="button is-info" name="action" value="FAST24">FAST 24h (GOAL)</button>
+        <button class="button is-success" name="action" value="FIT">EXERCISED</button>
+        <button class="button is-danger" name="action" value="NONE">No Activity (IDLE)</button>
+      </form>
+    </div>
+
+    <!-- camera tab -->
+    <div id="camera" class="box tab-panel is-hidden">
+      <p class="has-text-grey mb-2">live camera preview</p>
+      <img src="/stream.mjpg" class="camera-view" alt="live camera">
+
+      <form method="POST" action="/capture" class="mt-4">
+        <button class="button is-primary">Capture Photo</button>
+      </form>
+    </div>
+
+    <!-- photos tab -->
+    <div id="photos" class="box tab-panel is-hidden">
+      {% if photos|length == 0 %}
+        <p class="has-text-grey">no photos yet.</p>
+      {% else %}
+        <div class="columns is-multiline">
+          {% for p in photos %}
+            <div class="column is-4">
+              <div class="box">
+                <img src="{{ p.url }}" class="preview" alt="progress photo">
+
+                <button
+                  type="button"
+                  class="button is-danger is-small mt-2 js-open-delete"
+                  data-public-id="{{ p.public_id }}"
+                  data-photo-url="{{ p.url }}">
+                  Delete
+                </button>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- history tab -->
+    <div id="history" class="box tab-panel is-hidden">
+      {% if today_history|length == 0 %}
+        <p class="has-text-grey">no activity recorded today.</p>
+      {% else %}
+        <table class="table is-fullwidth is-striped">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Action</th>
+              <th>Status</th>
+              <th>Fast hrs</th>
+              <th>Exercise</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for h in today_history %}
+              <tr>
+                <td>{{ h.iso }}</td>
+                <td>{{ h.event }}</td>
+                <td>{{ h.label }}</td>
+                <td>{{ h.fast_hours }}</td>
+                <td>{{ "DONE" if h.exercise_done else "NO EXERCISE" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+    </div>
+
+  </div>
+
+  <!-- delete confirmation modal -->
+  <div class="modal" id="deleteModal">
+    <div class="modal-background"></div>
+
+    <div class="modal-card">
+      <header class="modal-card-head">
+        <p class="modal-card-title">Delete photo?</p>
+        <button class="delete" aria-label="close"></button>
+      </header>
+
+      <section class="modal-card-body">
+        <p class="mb-3">this action cannot be undone.</p>
+
+        <figure class="image is-4by3">
+          <img id="deletePreview" src="" alt="photo preview" style="object-fit: cover;">
+        </figure>
+      </section>
+
+      <footer class="modal-card-foot">
+        <button class="button" id="cancelDelete" type="button">Cancel</button>
+
+        <form id="deleteForm" method="post" action="">
+          <button type="submit" class="button is-danger">Yes, delete</button>
+        </form>
+      </footer>
+    </div>
+  </div>
+
+</section>
+
+<!-- tab switching script -->
+<script>
+  const tabs = document.querySelectorAll(".tabs li");
+  const panels = document.querySelectorAll(".tab-panel");
+
+  tabs.forEach(tab => {
+    tab.addEventListener("click", () => {
+      // reset active tabs
+      tabs.forEach(t => t.classList.remove("is-active"));
+
+      // hide all panels
+      panels.forEach(p => p.classList.add("is-hidden"));
+
+      // show selected panel
+      tab.classList.add("is-active");
+      document.getElementById(tab.dataset.tab).classList.remove("is-hidden");
+    });
+  });
+</script>
+
+<!-- delete modal script -->
+<script>
+  const modal = document.getElementById("deleteModal");
+  const deleteForm = document.getElementById("deleteForm");
+  const deletePreview = document.getElementById("deletePreview");
+
+  function openModal() {
+    // show modal
+    modal.classList.add("is-active");
+  }
+
+  function closeModal() {
+    // hide modal and reset data
+    modal.classList.remove("is-active");
+    deleteForm.action = "";
+    deletePreview.src = "";
+  }
+
+  // open modal for selected photo
+  document.querySelectorAll(".js-open-delete").forEach(btn => {
+    btn.addEventListener("click", () => {
+      deletePreview.src = btn.dataset.photoUrl;
+      deleteForm.action = `/photo/delete/${btn.dataset.publicId}`;
+      openModal();
+    });
+  });
+
+  // close modal events
+  modal.querySelector(".modal-background").addEventListener("click", closeModal);
+  modal.querySelector(".delete").addEventListener("click", closeModal);
+  document.getElementById("cancelDelete").addEventListener("click", closeModal);
+
+  // close modal on escape key
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeModal();
+  });
+</script>
+
+</body>
+</html>
