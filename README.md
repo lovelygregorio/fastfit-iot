@@ -4,6 +4,7 @@ IoT Application Assignment
 
 Author: Lovely Gregorio
 Student Number: W20114829
+https://youtu.be/khRJpf86_iM
 
 
 IoT FastFit – Final Assignment
